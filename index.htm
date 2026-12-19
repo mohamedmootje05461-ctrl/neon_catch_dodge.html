@@ -3,133 +3,378 @@
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Neon Catch & Dodge</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Catch & Dodge - Pro</title>
     <style>
-        body { margin: 0; background: #0b0e14; overflow: hidden; font-family: sans-serif; }
-        canvas { display: block; }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            background-color: #050510;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            background: linear-gradient(180deg, #0f0f26 0%, #050510 100%);
+            touch-action: none;
+            overflow: hidden;
+        }
+        #canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00ffff;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #level-meter-container {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            max-width: 400px;
+            height: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        #level-meter-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00ffff, #ff00ff);
+            transition: width 0.1s linear;
+        }
+        #screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            padding: 20px;
+        }
+        .menu-box {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        h1 {
+            color: #ff00ff;
+            text-align: center;
+            text-shadow: 0 0 10px #ff00ff;
+            margin-bottom: 10px;
+        }
+        input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #00ffff;
+            padding: 12px;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1rem;
+            width: 100%;
+            outline: none;
+        }
+        button {
+            background: transparent;
+            border: 2px solid #00ffff;
+            color: #00ffff;
+            padding: 12px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+            transition: all 0.2s;
+        }
+        button:active {
+            transform: scale(0.95);
+            background: #00ffff;
+            color: #005050;
+        }
+        .auth-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.3);
+            color: #fff;
+        }
+        #leaderboard {
+            width: 100%;
+            max-width: 400px;
+            margin-top: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #ff00ff;
+            border-radius: 8px;
+            padding: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .lb-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            font-size: 0.9rem;
+        }
     </style>
 </head>
 <body>
-    <canvas id="gameCanvas"></canvas>
-    <script>
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        
+
+<div id="game-container">
+    <canvas id="canvas"></canvas>
+    <div id="ui-layer">
+        <div>Score: <span id="score">0</span></div>
+        <div>Level: <span id="level-display">1</span>/11</div>
+        <div>Coins: <span id="coins">0</span></div>
+    </div>
+    <div id="level-meter-container">
+        <div id="level-meter-bar"></div>
+    </div>
+    <div id="screen-overlay">
+        <div class="menu-box">
+            <h1 id="menu-title">NEON CATCH</h1>
+            <input type="text" id="player-name" placeholder="Voer je naam in...">
+            <button id="start-btn" onclick="startGame()">START SPEEL</button>
+            <div style="display: flex; gap: 10px; margin-top: 5px;">
+                <button class="auth-btn" style="flex:1;" onclick="mockAuth('Google')">Google</button>
+                <button class="auth-btn" style="flex:1;" onclick="mockAuth('E-mail')">E-mail</button>
+            </div>
+            <div id="leaderboard">
+                <div style="text-align: center; color: #ff00ff; font-weight: bold; margin-bottom: 5px;">TOP SCORES</div>
+                <div id="leaderboard-list"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const levelEl = document.getElementById('level-display');
+    const coinsEl = document.getElementById('coins');
+    const meterBar = document.getElementById('level-meter-bar');
+    const overlay = document.getElementById('screen-overlay');
+    const nameInput = document.getElementById('player-name');
+    const lbList = document.getElementById('leaderboard-list');
+
+    let playerName = "Speler";
+    let score = 0;
+    let coins = 0;
+    let currentLevel = 1;
+    let gameActive = false;
+    let playerX, playerY;
+    let objects = [];
+    let lastSpawn = 0;
+    let gameMeter = 0;
+
+    const LEVEL_CONFIGS = [
+        { speed: 3, spawnRate: 1000 },
+        { speed: 3.5, spawnRate: 900 },
+        { speed: 4, spawnRate: 800 },
+        { speed: 4.5, spawnRate: 750 },
+        { speed: 5, spawnRate: 700 },
+        { speed: 6, spawnRate: 650 },
+        { speed: 7, spawnRate: 600 },
+        { speed: 8, spawnRate: 550 },
+        { speed: 9, spawnRate: 500 },
+        { speed: 10.5, spawnRate: 400 },
+        { speed: 18, spawnRate: 350 }
+    ];
+
+    function resize() {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
+        playerX = canvas.width / 2;
+        playerY = canvas.height - 100;
+    }
 
-        let player = { x: canvas.width / 2, y: canvas.height - 80, size: 40, speed: 8, color: '#00ffcc' };
-        let items = [];
-        let score = 0;
-        let gameState = 'PLAYING';
-        let touchX = player.x;
+    window.addEventListener('resize', resize);
+    resize();
 
-        window.addEventListener('resize', () => {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-            player.y = canvas.height - 80;
+    window.addEventListener('touchmove', (e) => {
+        if (!gameActive) return;
+        playerX = e.touches[0].clientX;
+        playerY = canvas.height - 150;
+    }, { passive: false });
+
+    function mockAuth(method) {
+        if(nameInput.value.trim() !== "") {
+            playerName = nameInput.value.trim();
+        } else {
+            playerName = method + " Gebruiker";
+        }
+        alert("Ingelogd via " + method + " als " + playerName);
+        nameInput.value = playerName;
+        renderLeaderboard();
+    }
+
+    function renderLeaderboard() {
+        let scores = JSON.parse(localStorage.getItem('neon_lb')) || [
+            {name: "NeonKing", score: 1200},
+            {name: "Speedster", score: 850},
+            {name: "DodgeMaster", score: 500}
+        ];
+        lbList.innerHTML = scores.map(s => `<div class="lb-item"><span>${s.name}</span><span>${s.score}</span></div>`).join('');
+    }
+
+    function saveScore() {
+        let scores = JSON.parse(localStorage.getItem('neon_lb')) || [];
+        scores.push({name: playerName, score: score});
+        scores.sort((a, b) => b.score - a.score);
+        scores = scores.slice(0, 5);
+        localStorage.setItem('neon_lb', JSON.stringify(scores));
+        renderLeaderboard();
+    }
+
+    function startGame() {
+        if(nameInput.value.trim() !== "") {
+            playerName = nameInput.value.trim();
+        }
+        score = 0;
+        currentLevel = 1;
+        gameMeter = 0;
+        objects = [];
+        playerX = canvas.width / 2;
+        scoreEl.innerText = score;
+        coinsEl.innerText = coins;
+        levelEl.innerText = currentLevel;
+        meterBar.style.width = '0%';
+        gameActive = true;
+        overlay.style.display = 'none';
+        requestAnimationFrame(update);
+    }
+
+    function gameOver(won = false) {
+        gameActive = false;
+        overlay.style.display = 'flex';
+        document.getElementById('menu-title').innerText = won ? 'VICTORIE! +500 MUNTEN' : 'GAME OVER';
+        saveScore();
+        if (won) {
+            coins += 500;
+            coinsEl.innerText = coins;
+        }
+    }
+
+    function createObject() {
+        const config = LEVEL_CONFIGS[currentLevel - 1];
+        const isCoin = Math.random() < 0.2;
+        objects.push({
+            x: Math.random() * (canvas.width - 30),
+            y: -30,
+            radius: 15,
+            speed: config.speed + (Math.random() * 2 - 1),
+            isCoin: isCoin
         });
+    }
 
-        canvas.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            const touch = e.touches[0];
-            touchX = touch.clientX;
-        }, { passive: false });
+    function update(time) {
+        if (!gameActive) return;
 
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            const touch = e.touches[0];
-            touchX = touch.clientX;
-        }, { passive: false });
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        function update() {
-            if (gameState !== 'PLAYING') return;
+        gameMeter += 0.05;
+        let progress = (gameMeter / 100) * 100;
+        meterBar.style.width = Math.min(progress, 100) + '%';
 
-            if (touchX > 0) {
-                player.x = Math.max(20, Math.min(canvas.width - 20, touchX));
-            }
-
-            if (Math.random() < 0.05) {
-                items.push({
-                    x: Math.random() * (canvas.width - 40) + 20,
-                    y: -20,
-                    size: 30,
-                    speed: 4 + Math.random() * 4
-                });
-            }
-
-            for (let i = items.length - 1; i >= 0; i--) {
-                items[i].y += items[i].speed;
-
-                if (
-                    items[i].x < player.x + player.size &&
-                    items[i].x + items[i].size > player.x &&
-                    items[i].y < player.y + player.size &&
-                    items[i].y + items[i].size > player.y
-                ) {
-                    gameState = 'GAMEOVER';
-                }
-
-                if (items[i].y > canvas.height) {
-                    items.splice(i, 1);
-                    score++;
-                }
+        if (gameMeter >= 100) {
+            if (currentLevel < 11) {
+                currentLevel++;
+                levelEl.innerText = currentLevel;
+                gameMeter = 0;
+            } else {
+                gameOver(true);
+                return;
             }
         }
 
-        function draw() {
-            ctx.fillStyle = '#0b0e14';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            ctx.fillStyle = player.color;
-            ctx.shadowBlur = 15;
-            ctx.shadowColor = player.color;
-            ctx.fillRect(player.x - player.size / 2, player.y - player.size / 2, player.size, player.size);
-            ctx.shadowBlur = 0;
-
-            ctx.fillStyle = '#ff0055';
-            ctx.shadowBlur = 10;
-            ctx.shadowColor = '#ff0055';
-            for (let item of items) {
-                ctx.beginPath();
-                ctx.arc(item.x, item.y, item.size / 2, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.shadowBlur = 0;
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '20px Arial';
-            ctx.fillText('Score: ' + score, 20, 40);
-
-            if (gameState !== 'PLAYING') {
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                ctx.fillStyle = '#ffffff';
-                ctx.font = '30px Arial';
-                ctx.textAlign = 'center';
-                ctx.fillText('Game Over! Score: ' + score, canvas.width / 2, canvas.height / 2);
-                ctx.font = '20px Arial';
-                ctx.fillText('Tik om opnieuw te spelen', canvas.width / 2, canvas.height / 2 + 50);
-            }
-
-            requestAnimationFrame(() => {
-                update();
-                draw();
-            });
+        const config = LEVEL_CONFIGS[currentLevel - 1];
+        if (time - lastSpawn > config.spawnRate) {
+            createObject();
+            lastSpawn = time;
         }
 
-        canvas.addEventListener('click', () => {
-            if (gameState === 'GAMEOVER') {
-                score = 0;
-                items = [];
-                gameState = 'PLAYING';
-            }
-        });
+        ctx.fillStyle = '#00ffff';
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#00ffff';
+        ctx.beginPath();
+        ctx.arc(playerX, playerY, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
 
-        draw();
-    </script>
+        for (let i = objects.length - 1; i >= 0; i--) {
+            let obj = objects[i];
+            obj.y += obj.speed;
+
+            if (obj.isCoin) {
+                ctx.fillStyle = '#ffcc00';
+            } else {
+                ctx.fillStyle = '#ff00ff';
+            }
+
+            ctx.beginPath();
+            ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            let dist = Math.hypot(playerX - obj.x, playerY - obj.y);
+            if (dist < 20 + obj.radius) {
+                if (obj.isCoin) {
+                    coins += 10;
+                    coinsEl.innerText = coins;
+                } else {
+                    gameOver();
+                    return;
+                }
+                objects.splice(i, 1);
+                continue;
+            }
+
+            if (obj.y - obj.radius > canvas.height) {
+                if (!obj.isCoin) {
+                    score += 10;
+                    scoreEl.innerText = score;
+                }
+                objects.splice(i, 1);
+            }
+        }
+
+        requestAnimationFrame(update);
+    }
+
+    renderLeaderboard();
+</script>
 </body>
 </html>
 
