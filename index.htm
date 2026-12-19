@@ -1,0 +1,226 @@
+
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Catch & Dodge</title>
+    <style>
+        body { margin: 0; background: #0b0e14; color: #fff; font-family: 'Courier New', monospace; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
+        #gameCanvas { background: #050608; border: 2px solid #00f0ff; box-shadow: 0 0 20px #00f0ff; display: block; margin-top: 10px; }
+        .ui-panel { width: 100%; max-width: 800px; display: flex; justify-content: space-between; padding: 10px; box-sizing: border-box; background: rgba(11, 14, 20, 0.9); border-bottom: 1px solid #7000ff; }
+        button { background: #1a202c; color: #00f0ff; border: 1px solid #00f0ff; padding: 8px 16px; cursor: pointer; text-transform: uppercase; font-weight: bold; }
+        button:hover { background: #00f0ff; color: #0b0e14; }
+        #shop, #login { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #11151c; padding: 20px; border: 2px solid #7000ff; display: none; z-index: 10; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="ui-panel">
+    <div>Speler: <span id="playerName">Gast</span></div>
+    <div>Munten: <span id="coinCount">0</span></div>
+    <div>Score: <span id="score">0</span></div>
+    <div>
+        <button onclick="startGame()">Start</button>
+        <button onclick="toggleShop()">Shop</button>
+        <button onclick="toggleLogin()">Profiel</button>
+    </div>
+</div>
+
+<canvas id="gameCanvas" width="800" height="500"></canvas>
+
+<div id="login">
+    <h3>Speler Profiel</h3>
+    <input type="text" id="usernameInput" placeholder="Voer je naam in...">
+    <button onclick="saveProfile()">Opslaan</button>
+    <button onclick="toggleLogin()">Sluiten</button>
+</div>
+
+<div id="shop">
+    <h3>Neon Shop</h3>
+    <p>Munten beschikbaar: <span id="shopCoins">0</span></p>
+    <button onclick="buySkin('#ff00ff')">Roze Neon (10 munten)</button>
+    <button onclick="buySkin('#00ff66')">Groen Neon (20 munten)</button>
+    <button onclick="toggleShop()">Sluiten</button>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Game state
+    let gameState = 'IDLE'; // IDLE, PLAYING, GAMEOVER
+    let score = 0;
+    let coins = 0;
+    let playerColor = '#00f0ff';
+    let player = { x: 400, y: 450, size: 30, speed: 7, vx: 0 };
+    let items = [];
+    let gameLoopId;
+
+    // Profile & Shop State
+    let profile = { name: 'Gast', unlockedSkins: ['#00f0ff'] };
+
+    function loadProfile() {
+        const saved = localStorage.getItem('neon_profile');
+        if (saved) {
+            profile = JSON.parse(saved);
+            document.getElementById('playerName').innerText = profile.name;
+        }
+        const savedCoins = localStorage.getItem('neon_coins');
+        if (savedCoins) {
+            coins = parseInt(savedCoins);
+            updateUI();
+        }
+    }
+
+    function saveProfile() {
+        const name = document.getElementById('usernameInput').value;
+        if (name) {
+            profile.name = name;
+            localStorage.setItem('neon_profile', JSON.stringify(profile));
+            document.getElementById('playerName').innerText = name;
+            toggleLogin();
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('coinCount').innerText = coins;
+        document.getElementById('score').innerText = score;
+        document.getElementById('shopCoins').innerText = coins;
+    }
+
+    function toggleLogin() {
+        const modal = document.getElementById('login');
+        modal.style.display = modal.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function toggleShop() {
+        const modal = document.getElementById('shop');
+        modal.style.display = modal.style.display === 'block' ? 'none' : 'block';
+        updateUI();
+    }
+
+    function buySkin(color) {
+        if (!profile.unlockedSkins.includes(color)) {
+            const cost = color === '#ff00ff' ? 10 : 20;
+            if (coins >= cost) {
+                coins -= cost;
+                profile.unlockedSkins.push(color);
+                localStorage.setItem('neon_coins', coins);
+                localStorage.setItem('neon_profile', JSON.stringify(profile));
+                playerColor = color;
+                updateUI();
+            } else {
+                alert('Niet genoeg munten!');
+            }
+        } else {
+            playerColor = color;
+        }
+    }
+
+    // Input handling
+    window.addEventListener('keydown', e => {
+        if (e.key === 'ArrowLeft') player.vx = -player.speed;
+        if (e.key === 'ArrowRight') player.vx = player.speed;
+    });
+
+    window.addEventListener('keyup', e => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') player.vx = 0;
+    });
+
+    function spawnItem() {
+        if (Math.random() < 0.05) {
+            const type = Math.random() < 0.7 ? 'coin' : 'enemy';
+            items.push({
+                x: Math.random() * (canvas.width - 30),
+                y: -30,
+                size: 20,
+                type: type,
+                speed: 3 + Math.random() * 4
+            });
+        }
+    }
+
+    function update() {
+        if (gameState !== 'PLAYING') return;
+
+        player.x += player.vx;
+        player.x = Math.max(0, Math.min(canvas.width - player.size, player.x));
+
+        spawnItem();
+
+        for (let i = items.length - 1; i >= 0; i--) {
+            let item = items[i];
+            item.y += item.speed;
+
+            // Collision detection
+            if (item.y + item.size > player.y &&
+                item.x < player.x + player.size &&
+                item.x + item.size > player.x) {
+                
+                if (item.type === 'coin') {
+                    coins++;
+                    localStorage.setItem('neon_coins', coins);
+                    updateUI();
+                } else {
+                    gameOver();
+                }
+                items.splice(i, 1);
+                continue;
+            }
+
+            if (item.y > canvas.height) {
+                if (item.type === 'coin') score++; // Dodge success
+                items.splice(i, 1);
+            }
+        }
+        updateUI();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Player
+        ctx.fillStyle = playerColor;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = playerColor;
+        ctx.fillRect(player.x, player.y, player.size, player.size);
+        ctx.shadowBlur = 0;
+
+        // Draw Items
+        for (let item of items) {
+            ctx.fillStyle = item.type === 'coin' ? '#ffd700' : '#ff0033';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.beginPath();
+            ctx.arc(item.x, item.y, item.size / 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        requestAnimationFrame(() => {
+            update();
+            draw();
+        });
+    }
+
+    function startGame() {
+        gameState = 'PLAYING';
+        score = 0;
+        items = [];
+        player.x = canvas.width / 2;
+    }
+
+    function gameOver() {
+        gameState = 'GAMEOVER';
+        alert('Game Over! Je score: ' + score);
+    }
+
+    loadProfile();
+    draw();
+
+</script>
+</body>
+</html>
+
